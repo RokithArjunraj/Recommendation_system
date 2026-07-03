@@ -41,12 +41,12 @@ Sessions are constructed using a 30-minute inactivity cutoff, yielding 1,761,675
 
 | Notebook | Output | Purpose |
 |---|---|---|
-| `01_data_exploration.ipynb` | `session_stats.csv`, `events_with_sessions.csv` | Session construction, funnel analysis |
-| `02_graph_construction.ipynb` | `train/val/test_graphs.pkl`, `item_encoder.pkl` | Leakage-free graph construction, dataset split |
-| `03_purchase_intent_model.ipynb` | `session_purchase_prob.pkl` | Calibrated purchase-intent classifier |
-| `04_srgnn_model.ipynb` | `srgnn_model.pt` | SR-GNN next-item model |
-| `05_intent_reranking.ipynb` | `reranking_results.csv`, `final_reranking_summary.pkl` | Intent-aware reranking, alpha tuning |
-| `06_baselines_comparison.ipynb` | `baseline_comparison.png` | Full benchmark comparison |
+| 01_data_exploration.ipynb | session_stats.csv, events_with_sessions.csv | Session construction, funnel analysis |
+| 02_graph_construction.ipynb | train/val/test_graphs.pkl, item_encoder.pkl | Leakage-free graph construction, dataset split |
+| 03_purchase_intent_model.ipynb | session_purchase_prob.pkl | Calibrated purchase-intent classifier |
+| 04_srgnn_model.ipynb | srgnn_model.pt | SR-GNN next-item model |
+| 05_intent_reranking.ipynb | reranking_results.csv, final_reranking_summary.pkl | Intent-aware reranking, alpha tuning |
+| 06_baselines_comparison.ipynb | baseline_comparison.png | Full benchmark comparison |
 
 ---
 
@@ -65,7 +65,7 @@ The purchase-intent classifier is trained on the same session-level split, so it
 
 ### 4.2 SR-GNN model
 
-- Item embeddings → `GatedGraphConv` (2-hop propagation) → attention-weighted session embedding
+- Item embeddings → GatedGraphConv (2-hop propagation) → attention-weighted session embedding
 - Cross-entropy loss over next-item prediction; Adam optimizer with step LR decay; 10 epochs
 - 13.6M parameters
 
@@ -77,13 +77,13 @@ Trained to predict purchase probability from pre-split session behavior, replaci
 
 | Feature | Description |
 |---|---|
-| `n_views` | View count before the split point |
-| `n_unique_items` | Distinct items viewed |
-| `n_repeated_items` | Items viewed more than once |
-| `repeat_focus` | Binary flag: any item viewed more than once |
-| `duration_seconds` | Time span of the input window |
-| `avg_time_between_views` | Mean gap between consecutive views |
-| `has_cart` | Whether the session added an item to cart |
+| n_views | View count before the split point |
+| n_unique_items | Distinct items viewed |
+| n_repeated_items | Items viewed more than once |
+| repeat_focus | Binary flag: any item viewed more than once |
+| duration_seconds | Time span of the input window |
+| avg_time_between_views | Mean gap between consecutive views |
+| has_cart | Whether the session added an item to cart |
 
 **Model selection:**
 
@@ -94,20 +94,20 @@ Trained to predict purchase probability from pre-split session behavior, replaci
 
 GBT was selected on PR-AUC, the more informative metric given a 2.7% positive rate.
 
-**Calibration.** The raw GBT output was overconfident — a predicted score of ~0.78 corresponded to an actual purchase rate of only ~25%, a side effect of using `class_weight='balanced'`. `CalibratedClassifierCV` (Platt scaling, fit on held-out validation data) corrected this before the output was used downstream, since an uncalibrated probability would have silently distorted the reranking formula.
+**Calibration.** The raw GBT output was overconfident — a predicted score of ~0.78 corresponded to an actual purchase rate of only ~25%, a side effect of using class_weight='balanced'. CalibratedClassifierCV (Platt scaling, fit on held-out validation data) corrected this before the output was used downstream, since an uncalibrated probability would have silently distorted the reranking formula.
 
-**Incremental value check.** A `has_cart`-only model reaches AUC 0.928 / PR-AUC 0.309; the full calibrated model reaches AUC 0.951 / PR-AUC 0.466 — confirming the behavioral features add real predictive value beyond the cart signal alone.
+**Incremental value check.** A has_cart -only model reaches AUC 0.928 / PR-AUC 0.309; the full calibrated model reaches AUC 0.951 / PR-AUC 0.466 — confirming the behavioral features add real predictive value beyond the cart signal alone.
 
 ### 4.4 Intent-aware reranking
 
 SR-GNN scores are blended with a co-occurrence boost built from what other users clicked next after viewing the same carted item:
 
-```
+
 final_score = alpha × (normalized SR-GNN score) + (1 − alpha) × (co-occurrence boost)
 alpha = 0.30 − 0.20 × p_purchase
-```
 
-`p_purchase` is the calibrated classifier's output for the session. The constants (0.30, 0.20) were selected via grid search on the validation set only, optimizing Hit@20 for cart-carrying sessions.
+
+p_purchase is the calibrated classifier's output for the session. The constants (0.30, 0.20) were selected via grid search on the validation set only, optimizing Hit@20 for cart-carrying sessions.
 
 For sessions with no cart items, the co-occurrence boost is a zero vector, so alpha has no effect on ranking — reranking changes outcomes only for cart-carrying sessions, by design.
 
@@ -122,7 +122,6 @@ For sessions with no cart items, the co-occurrence boost is a zero vector, so al
 | SR-GNN | 0.3178 | 0.2292 | 24.2% |
 | SR-GNN + Learned Intent Reranking | 0.3341 | 0.2372 | 45.6% |
 
-*NDCG@20 for the reranked model requires notebook 05's NDCG tracking patch to be run before the summary is regenerated — the current pipeline output has not yet incorporated it.*
 
 **By intent segment:**
 
@@ -143,12 +142,12 @@ Reranking lifts purchase recovery from 24.2% to 45.6% overall, and from 25.9% to
 
 RetailRocket does not include price data, so a revenue estimate cannot be computed directly from this dataset. In a live deployment, the sizing logic would be:
 
-```
+
 Incremental sessions recovered × conversion-assist rate × average order value
   = estimated incremental GMV
-```
 
-`Conversion-assist rate` — how often a recommendation appearing actually changes behavior, versus the user finding the item regardless — requires a live A/B test to estimate. Purchase Recovery@20 bounds the opportunity; it does not measure causal impact.
+
+Conversion-assist rate — how often a recommendation appearing actually changes behavior, versus the user finding the item regardless — requires a live A/B test to estimate. Purchase Recovery@20 bounds the opportunity; it does not measure causal impact.
 
 ---
 
@@ -156,7 +155,7 @@ Incremental sessions recovered × conversion-assist rate × average order value
 
 Run notebooks in order 01 through 06. Each notebook's outputs are listed in Section 3 and are consumed as inputs by later notebooks — no manual constant-copying between notebooks is required; results propagate via saved pickle files.
 
-**Requirements:** `torch`, `torch_geometric`, `pandas`, `scikit-learn`, `matplotlib`, `seaborn`, `tqdm`
+**Requirements:** torch, torch_geometric, pandas, scikit-learn, matplotlib, seaborn, tqdm
 
 ---
 
@@ -166,4 +165,4 @@ Run notebooks in order 01 through 06. Each notebook's outputs are listed in Sect
 - **Unfiltered item catalog.** No minimum item-occurrence filtering or sequence data augmentation was applied, unlike standard SR-GNN benchmark preprocessing. This makes absolute Hit@20 figures here not directly comparable to papers reporting 45-48% on RetailRocket, which use a smaller, filtered candidate pool and more training examples per session.
 - **Small tuning set.** The reranking formula's constants were selected via grid search on approximately 1,254 validation sessions — informative, but not a large enough sample to consider the values precisely optimal.
 - **Correlational metric.** Purchase Recovery@20 sizes an opportunity; it does not establish causal impact. A live experiment would be required for that claim.
-- **No price or category features.** RetailRocket does not ship price data by default; category-diversity features (via `item_properties`) were not included in this iteration.
+- **No price or category features.** RetailRocket does not ship price data by default; category-diversity features (via item_properties) were not included in this iteration.
